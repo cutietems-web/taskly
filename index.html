@@ -1,0 +1,1461 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Taskly — To-Do List</title>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+    <style>
+      /* ============================================================
+         Taskly — Phase 2 styling
+         Cream · Cocoa brown · Champagne gold
+         Elegant serif display type, rounded task cards, soft warm
+         shadows, smooth hovers. Layout: mobile-first, scales up
+         through tablet to desktop.
+         ============================================================ */
+      :root {
+        color-scheme: light;
+        --bg: #faf3e7;
+        --bg-accent: #f3e5c8;
+        --card: #fffcf5;
+        --card-border: #e8dabd;
+        --task-bg: #ffffff;
+        --task-border: #ecdfc4;
+        --text: #3b2314;
+        --heading: #2c180b;
+        --muted: #77604c;
+        --faint: #826647;
+        --primary: #6f4e37;
+        --primary-strong: #54382a;
+        --primary-soft: #f1e5cf;
+        --gold: #c6a15b;
+        --gold-strong: #86661f;
+        --gold-soft: #f8eed6;
+        --danger: #b23a2e;
+        --danger-soft: #fbeae4;
+        --input-bg: #fffdf8;
+        --track: #efe2c8;
+        --btn-bg: #6f4e37;
+        --btn-text: #fff8ec;
+        --btn-hover: #54382a;
+        --filter-active-bg: #6f4e37;
+        --filter-active-text: #fff8ec;
+        --shadow: 0 24px 50px rgba(84, 56, 42, 0.13), 0 3px 10px rgba(84, 56, 42, 0.07);
+        --shadow-task: 0 1px 3px rgba(84, 56, 42, 0.06), 0 4px 14px rgba(84, 56, 42, 0.05);
+        --shadow-task-hover: 0 3px 8px rgba(84, 56, 42, 0.09), 0 10px 24px rgba(84, 56, 42, 0.10);
+        --radius-card: 26px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #17100b;
+          --bg-accent: #2b1d11;
+          --card: #221812;
+          --card-border: #40301f;
+          --task-bg: #2a1e15;
+          --task-border: #453322;
+          --text: #f3e9d7;
+          --heading: #f8efdd;
+          --muted: #c9b198;
+          --faint: #9c8065;
+          --primary: #ddbe8a;
+          --primary-strong: #eed6a6;
+          --primary-soft: #3a2a16;
+          --gold: #ddbe8a;
+          --gold-strong: #ddbe8a;
+          --gold-soft: #382a15;
+          --danger: #ff9d8a;
+          --danger-soft: #40231d;
+          --input-bg: #2a1e15;
+          --track: #3a2b1a;
+          --btn-bg: #ddbe8a;
+          --btn-text: #2a190c;
+          --btn-hover: #eed6a6;
+          --filter-active-bg: #ddbe8a;
+          --filter-active-text: #2a190c;
+          --shadow: 0 24px 50px rgba(0, 0, 0, 0.5), 0 3px 10px rgba(0, 0, 0, 0.35);
+          --shadow-task: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.25);
+          --shadow-task-hover: 0 3px 8px rgba(0, 0, 0, 0.4), 0 10px 24px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(900px 520px at 85% -10%, var(--bg-accent), transparent 62%),
+          radial-gradient(700px 480px at -10% 110%, var(--bg-accent), transparent 60%),
+          var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      button, input { font: inherit; }
+      button { cursor: pointer; }
+
+      /* ---------- Layout ---------- */
+      .page {
+        max-width: 660px;
+        margin: 0 auto;
+        padding: 32px 20px 56px;
+      }
+      @media (min-width: 720px) {
+        .page { max-width: 700px; padding: 64px 28px 72px; }
+      }
+      @media (min-width: 1024px) {
+        .page { max-width: 740px; padding-top: 80px; }
+      }
+
+      /* ---------- Header / welcome ---------- */
+      .header { margin-bottom: 26px; }
+      .date-line {
+        display: flex; align-items: center; gap: 12px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--gold-strong);
+        margin: 0 0 14px;
+      }
+      .date-line::after {
+        content: ""; flex: 0 0 44px; height: 1px;
+        background: var(--gold);
+        opacity: 0.7;
+      }
+      h1 {
+        font-family: "Playfair Display", "Georgia", serif;
+        font-size: clamp(2.6rem, 7vw, 3.6rem);
+        line-height: 1.05;
+        letter-spacing: -0.01em;
+        margin: 0 0 12px;
+        font-weight: 700;
+        color: var(--heading);
+      }
+      h1 .brand-accent {
+        font-style: italic;
+        font-weight: 500;
+        color: var(--primary);
+      }
+      .lede {
+        color: var(--muted);
+        font-size: 1.04rem;
+        line-height: 1.65;
+        margin: 0;
+        max-width: 48ch;
+      }
+
+      /* ---------- Main card ---------- */
+      .card {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow);
+        padding: 26px;
+      }
+      @media (min-width: 720px) { .card { padding: 32px; } }
+      @media (max-width: 480px) { .card { padding: 20px 16px; border-radius: 22px; } }
+
+      /* ---------- Add task ---------- */
+      .add-form { display: flex; gap: 12px; }
+      .add-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      #new-task {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 56px;
+        border: 1.5px solid var(--card-border);
+        background: var(--input-bg);
+        color: var(--text);
+        border-radius: 16px;
+        padding: 13px 18px;
+        font-size: 1rem;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+      #new-task::placeholder { color: var(--faint); }
+      #new-task:hover { border-color: var(--gold); }
+      #new-task:focus {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 4px var(--gold-soft);
+        background: var(--task-bg);
+      }
+      .add-btn {
+        flex: 0 0 auto;
+        min-height: 56px;
+        padding: 13px 24px;
+        border: none;
+        border-radius: 16px;
+        background: var(--btn-bg);
+        color: var(--btn-text);
+        font-weight: 700;
+        font-size: 0.98rem;
+        letter-spacing: 0.01em;
+        box-shadow: 0 6px 16px rgba(84, 56, 42, 0.22);
+        transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+      }
+      .add-btn:hover {
+        background: var(--btn-hover);
+        transform: translateY(-1px);
+        box-shadow: 0 10px 22px rgba(84, 56, 42, 0.26);
+      }
+      .add-btn:active { transform: translateY(0) scale(0.98); box-shadow: 0 4px 10px rgba(84, 56, 42, 0.2); }
+      .add-btn:disabled { opacity: 0.65; cursor: wait; transform: none; box-shadow: 0 4px 10px rgba(84, 56, 42, 0.16); }
+      @media (max-width: 480px) {
+        .add-form { flex-direction: column; }
+        .add-btn { width: 100%; }
+      }
+      .form-hint {
+        min-height: 1.25em;
+        margin: 8px 2px 0;
+        font-size: 0.85rem;
+        color: var(--danger);
+      }
+
+      /* ---------- Progress ---------- */
+      .progress-wrap { margin: 20px 2px 4px; }
+      .progress-meta {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+        font-size: 0.88rem; color: var(--muted); margin-bottom: 9px;
+      }
+      .progress-meta strong { color: var(--heading); font-weight: 700; }
+      #progress-pct { font-weight: 700; color: var(--gold-strong); }
+      .progress-track {
+        height: 8px; border-radius: 999px; background: var(--track); overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%; width: 0%;
+        background: linear-gradient(90deg, var(--primary), var(--gold));
+        border-radius: 999px;
+        transition: width 0.4s ease;
+      }
+
+      /* ---------- Filters ---------- */
+      .filters {
+        display: flex;
+        gap: 4px;
+        background: var(--gold-soft);
+        border: 1px solid var(--card-border);
+        padding: 5px;
+        border-radius: 999px;
+        margin: 20px 0 8px;
+      }
+      .filter-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 42px;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 0.92rem;
+        border-radius: 999px;
+        padding: 8px 10px;
+        white-space: nowrap;
+        transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+      }
+      .filter-btn:hover { color: var(--heading); }
+      /* Phase 5 (Requirement 4): the selected filter is highlighted.
+         JS keeps both aria-pressed="true" (for screen readers) and
+         the .is-active class (for styling) on the current button. */
+      .filter-btn[aria-pressed="true"],
+      .filter-btn.is-active {
+        background: var(--filter-active-bg);
+        color: var(--filter-active-text);
+        box-shadow: 0 4px 12px rgba(84, 56, 42, 0.25);
+      }
+      .filter-btn[aria-pressed="true"] .filter-count,
+      .filter-btn.is-active .filter-count {
+        background: var(--gold-soft);
+        color: var(--gold-strong);
+      }
+      @media (prefers-color-scheme: dark) {
+        .filter-btn[aria-pressed="true"] .filter-count,
+        .filter-btn.is-active .filter-count { background: rgba(42, 25, 12, 0.25); color: var(--btn-text); }
+      }
+      /* Phase 5: one-line statistics under the filters —
+         how many tasks the current filter is showing. */
+      .stats-line {
+        margin: 10px 2px 0;
+        font-size: 0.88rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      .stats-line strong { color: var(--heading); font-weight: 700; }
+      @media (max-width: 480px) {
+        .filter-btn { font-size: 0.85rem; padding: 8px 4px; }
+        .filter-count { margin-left: 3px; }
+      }
+      /* Very narrow phones: shrink the filter labels slightly so
+         "Completed" plus its count badge always fits its third
+         of the pill without pushing the row wider than the card. */
+      @media (max-width: 380px) {
+        .filters { gap: 2px; }
+        .filter-btn { font-size: 0.8rem; }
+        .filter-count { font-size: 0.72rem; padding: 0 4px; margin-left: 2px; }
+      }
+      .filter-count {
+        display: inline-block;
+        min-width: 1.5em;
+        padding: 0 5px;
+        margin-left: 5px;
+        border-radius: 999px;
+        background: var(--card);
+        color: var(--primary);
+        font-size: 0.78rem;
+        font-weight: 700;
+        line-height: 1.65;
+        vertical-align: 1px;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+
+      /* ---------- Task list & task cards ---------- */
+      .task-list {
+        list-style: none; margin: 12px 0 0; padding: 0;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .task-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 8px 10px 8px 8px;
+        background: var(--task-bg);
+        border: 1px solid var(--task-border);
+        border-radius: 18px;
+        box-shadow: var(--shadow-task);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      }
+      .task-item:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-task-hover);
+        border-color: var(--gold);
+      }
+      .task-item.is-done { background: var(--gold-soft); box-shadow: none; }
+      .task-item.is-done:hover { box-shadow: var(--shadow-task); }
+      .task-check {
+        display: flex; align-items: center; justify-content: center;
+        min-width: 44px; min-height: 44px;
+        cursor: pointer; flex: 0 0 auto;
+      }
+      .task-check input {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 26px; height: 26px;
+        border-radius: 50%;
+        border: 2px solid var(--gold);
+        background: transparent;
+        cursor: pointer; margin: 0;
+        flex: 0 0 auto;
+        transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      }
+      .task-check input:hover { border-color: var(--primary); transform: scale(1.06); }
+      .task-check input:checked {
+        background-color: var(--primary);
+        border-color: var(--primary);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff8ec' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E");
+        background-size: 13px 13px;
+        background-position: center;
+        background-repeat: no-repeat;
+      }
+      @media (prefers-color-scheme: dark) {
+        .task-check input:checked {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a190c' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E");
+        }
+      }
+      .task-text {
+        flex: 1 1 auto; min-width: 0;
+        font-size: 1rem; line-height: 1.5;
+        padding: 8px 2px;
+        overflow-wrap: anywhere;
+      }
+      .task-item.is-done .task-text {
+        color: var(--faint);
+        text-decoration: line-through;
+        text-decoration-thickness: 1.5px;
+        text-decoration-color: var(--gold);
+      }
+      .delete-btn {
+        flex: 0 0 auto;
+        width: 40px; height: 40px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: none; border-radius: 12px;
+        background: transparent;
+        color: var(--faint);
+        font-size: 1.3rem; line-height: 1;
+        opacity: 0.75;
+        transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+      }
+      .task-item:hover .delete-btn { opacity: 1; }
+      .delete-btn:hover, .delete-btn:focus-visible {
+        background: var(--danger-soft);
+        color: var(--danger);
+        opacity: 1;
+      }
+
+      /* ---------- Phase 4: Edit & delete confirmation ---------- */
+      .task-actions {
+        display: flex; align-items: center; gap: 2px; flex: 0 0 auto;
+      }
+      .edit-btn {
+        flex: 0 0 auto;
+        width: 40px; height: 40px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: none; border-radius: 12px;
+        background: transparent;
+        color: var(--faint);
+        opacity: 0.75;
+        transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+      }
+      .task-item:hover .edit-btn { opacity: 1; }
+      .edit-btn:hover, .edit-btn:focus-visible {
+        background: var(--gold-soft);
+        color: var(--gold-strong);
+        opacity: 1;
+      }
+      .task-text { cursor: text; }
+      .task-item.is-editing {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 4px var(--gold-soft), var(--shadow-task);
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .task-item.is-confirming {
+        border-color: var(--danger);
+        background: var(--danger-soft);
+        /* Wrap on narrow phones: checkbox + question + two
+           buttons side by side is wider than a small screen,
+           so the buttons drop to their own line instead of
+           overflowing (final-review fix). */
+        flex-wrap: wrap;
+      }
+      .edit-input {
+        flex: 1 1 180px; min-width: 0;
+        min-height: 44px;
+        border: 1.5px solid var(--gold);
+        background: var(--input-bg);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 1rem; line-height: 1.4;
+        outline: none;
+      }
+      .edit-input:focus { box-shadow: 0 0 0 3px var(--gold-soft); background: var(--task-bg); }
+      .edit-input.is-invalid { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+      .edit-actions, .confirm-actions {
+        display: flex; align-items: center; gap: 8px; flex: 0 0 auto; flex-wrap: wrap;
+      }
+      .save-edit-btn, .confirm-delete-btn {
+        min-height: 40px; border: none; border-radius: 999px;
+        padding: 8px 16px; font-weight: 700; font-size: 0.9rem;
+        transition: background 0.18s ease, transform 0.15s ease;
+      }
+      .save-edit-btn { background: var(--btn-bg); color: var(--btn-text); }
+      .save-edit-btn:hover { background: var(--btn-hover); }
+      .confirm-delete-btn { background: var(--danger); color: #fff; }
+      .confirm-delete-btn:hover { filter: brightness(0.92); }
+      .cancel-edit-btn, .keep-btn {
+        min-height: 40px; border: 1px solid var(--card-border); border-radius: 999px;
+        padding: 8px 14px; font-weight: 600; font-size: 0.9rem;
+        background: transparent; color: var(--muted);
+        transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      }
+      .cancel-edit-btn:hover, .keep-btn:hover { color: var(--heading); border-color: var(--gold); background: var(--card); }
+      .confirm-label {
+        flex: 1 1 auto; min-width: 120px;
+        font-size: 0.94rem; font-weight: 600; color: var(--danger); line-height: 1.45;
+        padding: 8px 2px;
+      }
+      .edit-hint {
+        flex: 1 1 100%; margin: 4px 2px 2px 48px;
+        font-size: 0.84rem; color: var(--danger); min-height: 1em;
+      }
+      @media (max-width: 480px) {
+        .task-item { gap: 2px; padding-right: 6px; }
+        .edit-actions, .confirm-actions { margin-left: 48px; margin-top: 4px; }
+        .edit-hint { margin-left: 48px; }
+        .edit-btn, .delete-btn { width: 38px; height: 38px; }
+      }
+
+      /* ---------- Empty state ---------- */
+      .empty-state {
+        text-align: center;
+        padding: 38px 16px 28px;
+      }
+      .empty-state .empty-icon {
+        width: 56px; height: 56px; margin: 0 auto 14px;
+        border-radius: 50%;
+        border: 1px solid var(--card-border);
+        background: var(--gold-soft);
+        color: var(--gold-strong);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .empty-state h2 {
+        font-family: "Playfair Display", "Georgia", serif;
+        font-size: 1.3rem; margin: 0 0 6px; font-weight: 600; color: var(--heading);
+      }
+      .empty-state p { margin: 0; color: var(--muted); font-size: 0.94rem; line-height: 1.55; }
+
+      /* ---------- Footer / counter ---------- */
+      .card-footer {
+        display: flex; flex-wrap: wrap; gap: 10px;
+        align-items: center; justify-content: space-between;
+        margin-top: 18px; padding-top: 16px;
+        border-top: 1px solid var(--card-border);
+      }
+      .counter { font-size: 0.93rem; color: var(--muted); margin: 0; }
+      .counter strong {
+        font-family: "Playfair Display", "Georgia", serif;
+        color: var(--heading); font-size: 1.1rem; font-weight: 700;
+      }
+      .clear-btn {
+        min-height: 40px;
+        border: 1px solid var(--card-border);
+        background: transparent;
+        color: var(--muted);
+        font-weight: 600; font-size: 0.9rem;
+        border-radius: 999px; padding: 8px 16px;
+        transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+      }
+      .clear-btn:hover:not(:disabled) {
+        color: var(--danger); border-color: var(--danger); background: var(--danger-soft);
+      }
+      .clear-btn:disabled { opacity: 0.45; cursor: default; }
+
+      .save-note {
+        text-align: center;
+        color: var(--faint);
+        font-size: 0.85rem;
+        margin: 18px 0 0;
+      }
+
+      :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+
+      /* ---------- Widget ---------- */
+      #widget-view { display: none; }
+      html[data-hatch-view="widget"] #app-view { display: none; }
+      html[data-hatch-view="widget"] #widget-view {
+        display: flex; flex-direction: column; justify-content: center;
+        width: 100%; height: 100vh; height: 100dvh;
+        padding: 16px; overflow: hidden;
+        font-family: "DM Sans", system-ui, sans-serif;
+        color: var(--text);
+      }
+      .widget-card {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: 22px;
+        box-shadow: var(--shadow-task);
+        padding: 16px 18px;
+        height: 100%;
+        display: flex; flex-direction: column; justify-content: center; gap: 2px;
+      }
+      .widget-label {
+        font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em;
+        text-transform: uppercase; color: var(--gold-strong); margin: 0;
+      }
+      .widget-number {
+        font-family: "Playfair Display", "Georgia", serif;
+        font-size: 3rem; font-weight: 700; line-height: 1; margin: 4px 0 2px;
+        color: var(--heading);
+      }
+      .widget-sub { font-size: 0.9rem; color: var(--muted); margin: 0; line-height: 1.4; }
+      html[data-hatch-size="small"] .widget-number,
+      html[data-hatch-size="watch"] .widget-number,
+      html[data-hatch-size="watch_round"] .widget-number { font-size: 2.4rem; }
+      html[data-hatch-size="large"] .widget-number { font-size: 4rem; }
+      html[data-hatch-size="watch"] body, html[data-hatch-size="watch_round"] body { background: #000; }
+    </style>
+  </head>
+  <body>
+    <!-- ============ APP VIEW ============ -->
+    <div id="app-view">
+      <main class="page">
+        <header class="header">
+          <p class="date-line" id="today-line">Today</p>
+          <h1>Taskly <span class="brand-accent">To-Do List</span></h1>
+          <p class="lede">Welcome to Taskly — everything you need to get done, in one calm, organised place. Add a task, tick it off when it&rsquo;s finished, edit it if plans change, and clear it away when you no longer need it.</p>
+        </header>
+
+        <section class="card" aria-label="Your tasks">
+          <form class="add-form" id="add-form" novalidate>
+            <label for="new-task">New task</label>
+            <input id="new-task" type="text" placeholder="What needs doing?" autocomplete="off" maxlength="200" />
+            <button class="add-btn" id="add-btn" type="submit">Add Task</button>
+          </form>
+          <p class="form-hint" id="form-hint" role="alert" aria-live="polite"></p>
+
+          <div class="progress-wrap" id="progress-wrap" hidden>
+            <div class="progress-meta">
+              <span><strong id="progress-done">0</strong> of <span id="progress-total">0</span> done</span>
+              <span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Tasks completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="filters" role="group" aria-label="Filter tasks">
+            <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">All<span class="filter-count" id="count-all">0</span></button>
+            <button type="button" class="filter-btn" data-filter="active" aria-pressed="false">Active<span class="filter-count" id="count-active">0</span></button>
+            <button type="button" class="filter-btn" data-filter="completed" aria-pressed="false">Completed<span class="filter-count" id="count-completed">0</span></button>
+          </div>
+
+          <p class="stats-line" id="stats-line" aria-live="polite"></p>
+
+          <ul class="task-list" id="task-list"></ul>
+
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <h2 id="empty-title">No tasks yet</h2>
+            <p id="empty-text">Add your first task above and it will show up here.</p>
+          </div>
+
+          <div class="card-footer">
+            <p class="counter" id="counter" aria-live="polite"><strong>0</strong> items left</p>
+            <button type="button" class="clear-btn" id="clear-completed" disabled>Clear completed</button>
+          </div>
+        </section>
+
+        <p class="save-note">Your tasks are saved in this browser, so they&rsquo;ll still be here when you come back.</p>
+      </main>
+    </div>
+
+    <!-- ============ WIDGET VIEW ============ -->
+    <section id="widget-view" aria-label="Tasks remaining">
+      <div class="widget-card">
+        <p class="widget-label">Taskly · To-Do List</p>
+        <p class="widget-number" id="widget-number">0</p>
+        <p class="widget-sub" id="widget-sub">tasks left to do</p>
+      </div>
+    </section>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ============================================================
+           Taskly — Final version (Phases 1–6, reviewed & polished)
+           Written in plain (vanilla) JavaScript, step by step:
+
+           1. Find the elements we need on the page
+           2. Keep every task in ONE array — the single source of
+              truth. Filters and statistics are always worked out
+              from that array, never stored as separate copies,
+              so the data can never disagree with itself.
+           3. Create a task object with a unique id
+           4. Filters (Phase 5):
+              • "All"       shows every task
+              • "Active"    shows only unfinished tasks
+              • "Completed" shows only finished tasks
+              The selected filter button is highlighted, and each
+              filter has its own friendly empty state.
+           5. Statistics (Phase 5): getTaskStats() counts total,
+              active and completed in one pass. The counter shows
+              the number of UNFINISHED tasks, and the filter
+              counts, progress bar, "showing" line and widget all
+              come from that same count.
+           6. Add a task — the form submit covers BOTH the
+              "Add Task" button click AND pressing Enter.
+           7. Actions on each card (Phase 4, kept working):
+              complete (checkbox + strikethrough), edit (pencil
+              or double-click, Save / Cancel), delete (×, then a
+              quick inline "Delete" / "Keep" confirmation).
+           8. Every change — add, complete, edit, delete, clear —
+              ends by calling displayTasks(), so the visible
+              list, the highlighted filter, the empty state and
+              every statistic update immediately.
+           9. Storage (Phase 6): saveTasks() writes the tasks
+              array to localStorage after EVERY change (add,
+              edit, complete, delete, clear completed), and
+              loadTasks() reads it back automatically on open.
+              Only the tasks themselves are saved — id, text,
+              done and createdAt. Temporary UI state (the current
+              filter, which card is being edited or confirmed for
+              delete) is never saved. Empty storage simply means
+              "no tasks yet", and invalid or corrupted saved
+              data is discarded safely instead of breaking the
+              page. No backend, database or login — localStorage
+              in this browser only.
+           10. Final-review polish: after the list redraws, keyboard
+               focus is restored to the control the user was just
+               using (the checkbox, or the Edit / Delete button),
+               the delete confirmation wraps instead of overflowing
+               on narrow phones, and the lightest text colours were
+               darkened to meet contrast guidelines.
+           ============================================================ */
+
+        // --------------------------------------------------------
+        // 1. Find the elements we need
+        // --------------------------------------------------------
+        // Phase 6: the one localStorage key Taskly saves under.
+        // The key stays the same as earlier phases, so tasks a
+        // user already saved are still found after this update.
+        var STORAGE_KEY = "muse-todo-tasks-v1";
+
+        var form = document.getElementById("add-form");
+        var input = document.getElementById("new-task");
+        var addButton = document.getElementById("add-btn");
+        var hint = document.getElementById("form-hint");
+        var listEl = document.getElementById("task-list");
+        var emptyEl = document.getElementById("empty-state");
+        var emptyTitle = document.getElementById("empty-title");
+        var emptyText = document.getElementById("empty-text");
+        var counterEl = document.getElementById("counter");
+        var clearBtn = document.getElementById("clear-completed");
+        var progressWrap = document.getElementById("progress-wrap");
+        var progressFill = document.getElementById("progress-fill");
+        var progressBar = document.getElementById("progress-bar");
+        var progressDone = document.getElementById("progress-done");
+        var progressTotal = document.getElementById("progress-total");
+        var progressPct = document.getElementById("progress-pct");
+        var statsLine = document.getElementById("stats-line");
+        var filterBtns = Array.prototype.slice.call(document.querySelectorAll(".filter-btn"));
+
+        // --------------------------------------------------------
+        // 2. Our state — one array holds every task
+        // --------------------------------------------------------
+        var currentFilter = "all";
+        var tasks = loadTasks();
+
+        // Phase 4: which card (if any) is being edited, and which
+        // card (if any) is showing its delete confirmation.
+        // Only one card can be in either mode at a time.
+        var editingId = null;
+        var confirmingDeleteId = null;
+
+        // Final-review (accessibility): displayTasks() rebuilds
+        // every card, which would normally throw keyboard focus
+        // back to the top of the page. Actions below record where
+        // focus should land after the redraw — { id, part } where
+        // part is "check", "edit" or "delete" — and displayTasks()
+        // restores it. Mouse and touch users never notice.
+        var pendingFocus = null;
+
+        // Guards that stop one accidental double-click / double-Enter
+        // from adding the same task twice (Requirement 9).
+        var isSubmitting = false;
+        var lastAddedText = "";
+        var lastAddedAt = 0;
+        var idCounter = 0;
+
+        // --------------------------------------------------------
+        // 3. Create a unique id for each task (Requirement 7)
+        //    Time + a counter + a random part = practically unique,
+        //    even for two tasks added in the same millisecond.
+        // --------------------------------------------------------
+        function createUniqueId() {
+          idCounter += 1;
+          return (
+            Date.now().toString(36) +
+            "-" + idCounter.toString(36) +
+            "-" + Math.random().toString(36).slice(2, 9)
+          );
+        }
+
+        // Create one task object from the text the user typed.
+        function createTask(text) {
+          return {
+            id: createUniqueId(),
+            text: text,
+            done: false,
+            createdAt: Date.now()
+          };
+        }
+
+        // --------------------------------------------------------
+        // 4. Phase 5: Filters and statistics
+        //
+        // Both helpers below only READ the one `tasks` array.
+        // Array.filter() returns a new list of the *same* task
+        // objects for display — it does not copy or duplicate
+        // the stored data, so there is still exactly one list
+        // of tasks to keep up to date.
+        // --------------------------------------------------------
+
+        // Count the statistics in a single pass over the array:
+        //   total     — every task
+        //   active    — unfinished tasks (this is what the
+        //               counter shows, Requirement 6)
+        //   completed — finished tasks
+        function getTaskStats() {
+          var stats = { total: tasks.length, active: 0, completed: 0 };
+          tasks.forEach(function (task) {
+            if (task.done) stats.completed += 1;
+            else stats.active += 1;
+          });
+          return stats;
+        }
+
+        // Work out which tasks the current filter should show:
+        //   "all"       → every task            (Requirement 1)
+        //   "active"    → only unfinished tasks (Requirement 2)
+        //   "completed" → only finished tasks   (Requirement 3)
+        function getVisibleTasks() {
+          if (currentFilter === "active") {
+            return tasks.filter(function (task) { return !task.done; });
+          }
+          if (currentFilter === "completed") {
+            return tasks.filter(function (task) { return task.done; });
+          }
+          return tasks.slice();
+        }
+
+        // Switch filter and redraw straight away. displayTasks()
+        // re-applies the highlight to the newly selected button
+        // (Requirement 4) and shows that filter's empty state
+        // if it has no tasks (Requirement 7).
+        function setFilter(newFilter) {
+          if (newFilter !== "all" && newFilter !== "active" && newFilter !== "completed") {
+            newFilter = "all";
+          }
+          currentFilter = newFilter;
+          // A card mid-edit or mid-delete-confirm belongs to the
+          // old view, so leave those modes when switching.
+          editingId = null;
+          confirmingDeleteId = null;
+          displayTasks();
+        }
+
+        // Build one nicely styled task card (<li class="task-item">).
+        // We use textContent for the task text, so anything the user
+        // types is shown as plain text — never run as HTML.
+        // A card is in exactly one of three modes:
+        //   normal  — checkbox, text, Edit + Delete buttons
+        //   editing — checkbox (disabled), input, Save + Cancel
+        //   confirm — checkbox, text, "Delete this task?" + Delete / Keep
+        function createTaskCard(task) {
+          var isEditing = editingId === task.id;
+          var isConfirming = confirmingDeleteId === task.id;
+
+          var item = document.createElement("li");
+          item.className =
+            "task-item" +
+            (task.done ? " is-done" : "") +
+            (isEditing ? " is-editing" : "") +
+            (isConfirming ? " is-confirming" : "");
+          item.setAttribute("data-id", task.id);
+
+          // -- Completion checkbox (Requirement 1) --
+          var label = document.createElement("label");
+          label.className = "task-check";
+
+          var checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = task.done;
+          checkbox.disabled = isEditing || isConfirming;
+          checkbox.setAttribute(
+            "aria-label",
+            task.done ? "Mark as not done: " + task.text : "Mark as done: " + task.text
+          );
+          checkbox.addEventListener("change", function () { toggleTask(task.id); });
+          label.appendChild(checkbox);
+          item.appendChild(label);
+
+          // -- CONFIRM DELETE mode (Requirement 5) --
+          if (isConfirming) {
+            var confirmLabel = document.createElement("span");
+            confirmLabel.className = "confirm-label";
+            confirmLabel.textContent = "Delete \u201C" + task.text + "\u201D?";
+            item.appendChild(confirmLabel);
+
+            var confirmActions = document.createElement("div");
+            confirmActions.className = "confirm-actions";
+
+            var confirmBtn = document.createElement("button");
+            confirmBtn.type = "button";
+            confirmBtn.className = "confirm-delete-btn";
+            confirmBtn.textContent = "Delete";
+            confirmBtn.setAttribute("aria-label", "Confirm delete task: " + task.text);
+            confirmBtn.addEventListener("click", function () { deleteTask(task.id); });
+
+            var keepBtn = document.createElement("button");
+            keepBtn.type = "button";
+            keepBtn.className = "keep-btn";
+            keepBtn.textContent = "Keep";
+            keepBtn.addEventListener("click", function () { cancelDelete(task.id); });
+
+            confirmActions.appendChild(confirmBtn);
+            confirmActions.appendChild(keepBtn);
+            item.appendChild(confirmActions);
+            return item;
+          }
+
+          // -- EDITING mode (Requirement 3) --
+          if (isEditing) {
+            var editInput = document.createElement("input");
+            editInput.type = "text";
+            editInput.className = "edit-input";
+            editInput.value = task.text;
+            editInput.maxLength = 200;
+            editInput.setAttribute("aria-label", "Edit task");
+            editInput.setAttribute("data-edit-input", task.id);
+            editInput.addEventListener("keydown", function (event) {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                saveEdit(task.id, editInput.value);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                cancelEdit(task.id);
+              }
+            });
+            editInput.addEventListener("input", function () {
+              editInput.classList.remove("is-invalid");
+              var h = item.querySelector(".edit-hint");
+              if (h) h.textContent = "";
+            });
+            item.appendChild(editInput);
+
+            var editActions = document.createElement("div");
+            editActions.className = "edit-actions";
+
+            var saveBtn = document.createElement("button");
+            saveBtn.type = "button";
+            saveBtn.className = "save-edit-btn";
+            saveBtn.textContent = "Save";
+            saveBtn.setAttribute("aria-label", "Save changes to task: " + task.text);
+            saveBtn.addEventListener("click", function () { saveEdit(task.id, editInput.value); });
+
+            var cancelBtn = document.createElement("button");
+            cancelBtn.type = "button";
+            cancelBtn.className = "cancel-edit-btn";
+            cancelBtn.textContent = "Cancel";
+            cancelBtn.addEventListener("click", function () { cancelEdit(task.id); });
+
+            editActions.appendChild(saveBtn);
+            editActions.appendChild(cancelBtn);
+            item.appendChild(editActions);
+
+            var editHint = document.createElement("p");
+            editHint.className = "edit-hint";
+            editHint.setAttribute("role", "alert");
+            item.appendChild(editHint);
+            return item;
+          }
+
+          // -- NORMAL mode --
+          // Completed tasks look different (Requirement 2): the
+          // .is-done class on the card gives the text a gold
+          // strikethrough, muted colour and a tinted background.
+          var textEl = document.createElement("span");
+          textEl.className = "task-text";
+          textEl.textContent = task.text;
+          textEl.title = "Double-click to edit";
+          textEl.addEventListener("dblclick", function () { startEdit(task.id); });
+          item.appendChild(textEl);
+
+          var actions = document.createElement("div");
+          actions.className = "task-actions";
+
+          var editButton = document.createElement("button");
+          editButton.type = "button";
+          editButton.className = "edit-btn";
+          editButton.innerHTML =
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+          editButton.setAttribute("aria-label", "Edit task: " + task.text);
+          editButton.addEventListener("click", function () { startEdit(task.id); });
+
+          var deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "delete-btn";
+          deleteButton.textContent = "×";
+          deleteButton.setAttribute("aria-label", "Delete task: " + task.text);
+          deleteButton.addEventListener("click", function () { requestDelete(task.id); });
+
+          actions.appendChild(editButton);
+          actions.appendChild(deleteButton);
+          item.appendChild(actions);
+          return item;
+        }
+
+        // Draw the whole list again from the tasks array.
+        // Also updates the empty state, counter, filters,
+        // progress bar and widget so everything stays in sync.
+        function displayTasks() {
+          // All numbers come from the one statistics helper, so
+          // the counter, filter counts, progress bar, "showing"
+          // line and widget can never disagree (Requirements 5–6).
+          var stats = getTaskStats();
+          var total = stats.total;
+          var doneCount = stats.completed;
+          var activeCount = stats.active;
+          var visible = getVisibleTasks();
+
+          // If the task being edited / confirmed is no longer
+          // visible (e.g. the filter changed), leave that mode.
+          var visibleIds = {};
+          visible.forEach(function (task) { visibleIds[task.id] = true; });
+          if (editingId && !visibleIds[editingId]) editingId = null;
+          if (confirmingDeleteId && !visibleIds[confirmingDeleteId]) confirmingDeleteId = null;
+
+          // -- The task cards --
+          listEl.innerHTML = "";
+          visible.forEach(function (task) {
+            listEl.appendChild(createTaskCard(task));
+          });
+
+          // After re-drawing, put the cursor in the edit box so
+          // the user can type straight away, with the text selected.
+          if (editingId) {
+            var editField = listEl.querySelector('[data-edit-input="' + editingId + '"]');
+            if (editField) {
+              editField.focus();
+              editField.select();
+            }
+          }
+
+          // Restore keyboard focus to the control an action was
+          // used on (see pendingFocus above). If that task is no
+          // longer visible — e.g. it was just completed while the
+          // Active filter is on — there is nothing to restore to,
+          // so the request is simply dropped.
+          if (pendingFocus) {
+            var focusItem = listEl.querySelector('[data-id="' + pendingFocus.id + '"]');
+            var focusTarget = null;
+            if (focusItem) {
+              if (pendingFocus.part === "check") focusTarget = focusItem.querySelector(".task-check input");
+              else if (pendingFocus.part === "edit") focusTarget = focusItem.querySelector(".edit-btn");
+              else if (pendingFocus.part === "delete") focusTarget = focusItem.querySelector(".delete-btn");
+            }
+            if (focusTarget) focusTarget.focus();
+            pendingFocus = null;
+          }
+
+          // -- Filter-specific empty state (Requirement 7) --
+          // Shown whenever the *current filter* has no tasks to
+          // display, with a message that fits that filter.
+          if (visible.length === 0) {
+            emptyEl.hidden = false;
+            if (total === 0) {
+              emptyTitle.textContent = "No tasks yet";
+              emptyText.textContent = "Add your first task above and it will show up here.";
+            } else if (currentFilter === "active") {
+              emptyTitle.textContent = "All caught up";
+              emptyText.textContent = "No active tasks — everything on your list is completed. Switch to Completed to see what you've finished.";
+            } else if (currentFilter === "completed") {
+              emptyTitle.textContent = "Nothing completed yet";
+              emptyText.textContent = "No finished tasks yet. Tick a task off in the All or Active view and it will appear here.";
+            } else {
+              emptyTitle.textContent = "No tasks to show";
+              emptyText.textContent = "Try a different filter.";
+            }
+          } else {
+            emptyEl.hidden = true;
+          }
+
+          // -- Statistics line: how much of the list this filter shows --
+          if (statsLine) {
+            if (total === 0) {
+              statsLine.textContent = "";
+            } else if (currentFilter === "all") {
+              statsLine.innerHTML = "";
+              statsLine.appendChild(document.createTextNode("Showing "));
+              var allStrong = document.createElement("strong");
+              allStrong.textContent = "all " + total + (total === 1 ? " task" : " tasks");
+              statsLine.appendChild(allStrong);
+            } else {
+              statsLine.innerHTML = "";
+              statsLine.appendChild(document.createTextNode("Showing "));
+              var showStrong = document.createElement("strong");
+              showStrong.textContent = String(visible.length);
+              statsLine.appendChild(showStrong);
+              statsLine.appendChild(document.createTextNode(
+                " of " + total + (total === 1 ? " task" : " tasks") +
+                (currentFilter === "active" ? " · active only" : " · completed only")
+              ));
+            }
+          }
+
+          // -- Counter: unfinished tasks only (Requirement 6) --
+          // e.g. "3 items left" — completed tasks never count.
+          counterEl.innerHTML = "";
+          var strong = document.createElement("strong");
+          strong.textContent = String(activeCount);
+          counterEl.appendChild(strong);
+          counterEl.appendChild(
+            document.createTextNode(activeCount === 1 ? " item left" : " items left")
+          );
+
+          // -- Filter counts + highlight the selected filter --
+          // (Requirements 4 + 5: counts and highlight refresh on
+          // every redraw, so completing or deleting a task updates
+          // them immediately — Requirement 8.)
+          document.getElementById("count-all").textContent = String(total);
+          document.getElementById("count-active").textContent = String(activeCount);
+          document.getElementById("count-completed").textContent = String(doneCount);
+          filterBtns.forEach(function (btn) {
+            var isCurrent = btn.getAttribute("data-filter") === currentFilter;
+            btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
+            btn.classList.toggle("is-active", isCurrent);
+          });
+
+          // -- Progress bar --
+          if (total > 0) {
+            progressWrap.hidden = false;
+            var pct = Math.round((doneCount / total) * 100);
+            progressFill.style.width = pct + "%";
+            progressBar.setAttribute("aria-valuenow", String(pct));
+            progressDone.textContent = String(doneCount);
+            progressTotal.textContent = String(total);
+            progressPct.textContent = pct + "%";
+          } else {
+            progressWrap.hidden = true;
+          }
+
+          // -- "Clear completed" is only useful when something is done --
+          clearBtn.disabled = doneCount === 0;
+
+          // -- Home-screen widget: how many tasks are left --
+          var widgetNumber = document.getElementById("widget-number");
+          var widgetSub = document.getElementById("widget-sub");
+          if (widgetNumber) widgetNumber.textContent = String(activeCount);
+          if (widgetSub) {
+            if (total === 0) widgetSub.textContent = "No tasks yet — add one to get started";
+            else if (activeCount === 0) widgetSub.textContent = "All " + total + " done. All caught up!";
+            else widgetSub.textContent = (activeCount === 1 ? "task" : "tasks") + " left to do · " + doneCount + " of " + total + " done";
+          }
+        }
+
+        // --------------------------------------------------------
+        // 6. Add a task
+        // --------------------------------------------------------
+        function addTask(text) {
+          var task = createTask(text);
+          tasks.unshift(task); // newest task appears at the top
+          saveTasks();
+          displayTasks();
+          return task;
+        }
+
+        // This one handler runs for BOTH ways of adding a task:
+        //   • clicking the "Add Task" button (Requirement 2)
+        //   • pressing Enter while typing in the input (Requirement 3)
+        // Both submit the <form>, so we only need this one listener.
+        function handleAddTask(event) {
+          // Stop the browser reloading the page on submit.
+          event.preventDefault();
+
+          // Requirement 9: ignore a second submit that fires
+          // while we are already adding (double-click / key repeat).
+          if (isSubmitting) return;
+
+          // Requirement 1 + 4: read what was typed, trim the
+          // spaces, and never add an empty task.
+          var text = input.value.trim();
+          if (!text) {
+            hint.textContent = "Type a task first, then press Add Task.";
+            input.focus();
+            return;
+          }
+
+          // Requirement 9 (continued): the exact same text sent
+          // again within half a second is treated as an accident.
+          var now = Date.now();
+          if (text === lastAddedText && now - lastAddedAt < 500) return;
+
+          isSubmitting = true;
+          if (addButton) addButton.disabled = true;
+          lastAddedText = text;
+          lastAddedAt = now;
+
+          addTask(text);
+
+          // Requirement 5: clear the input, ready for the next task.
+          input.value = "";
+          hint.textContent = "";
+          input.focus();
+
+          // Unlock shortly after, so a genuine next task can be added.
+          window.setTimeout(function () {
+            isSubmitting = false;
+            if (addButton) addButton.disabled = false;
+          }, 350);
+        }
+
+        form.addEventListener("submit", handleAddTask);
+
+        // Clear the "type a task first" message as soon as they type.
+        input.addEventListener("input", function () {
+          if (hint.textContent) hint.textContent = "";
+        });
+
+        // --------------------------------------------------------
+        // 7. Task actions: complete, edit, delete
+        //    Every action updates the one tasks array, saves,
+        //    then calls displayTasks() — which is what makes the
+        //    filters, counter, filter counts, progress bar and
+        //    widget update immediately and automatically
+        //    (Phase 5, Requirements 5 + 8).
+        // --------------------------------------------------------
+
+        // -- Edit (Requirement 3) --
+        function startEdit(id) {
+          editingId = id;
+          confirmingDeleteId = null;
+          displayTasks();
+        }
+
+        function cancelEdit(id) {
+          editingId = null;
+          // Focus returns to the task's Edit button after cancelling.
+          if (id) pendingFocus = { id: id, part: "edit" };
+          displayTasks();
+        }
+
+        function saveEdit(id, rawText) {
+          var text = String(rawText || "").trim();
+          var card = listEl.querySelector('[data-id="' + id + '"]');
+          if (!text) {
+            // An edited task can't be emptied — keep editing and
+            // explain why, instead of silently deleting it.
+            if (card) {
+              var field = card.querySelector(".edit-input");
+              var editHint = card.querySelector(".edit-hint");
+              if (field) { field.classList.add("is-invalid"); field.focus(); }
+              if (editHint) editHint.textContent = "A task can't be empty — type something, or press Cancel.";
+            }
+            return;
+          }
+          tasks = tasks.map(function (task) {
+            if (task.id === id) {
+              return { id: task.id, text: text, done: task.done, createdAt: task.createdAt };
+            }
+            return task;
+          });
+          editingId = null;
+          // Focus returns to this task's Edit button after saving.
+          pendingFocus = { id: id, part: "edit" };
+          saveTasks();
+          displayTasks();
+        }
+
+        // -- Delete with a light inline confirmation (Requirements 4 + 5) --
+        // One tap on × only *asks*; the task is deleted on the
+        // second, deliberate tap on "Delete". "Keep" (or doing
+        // anything else) cancels. This is the only confirmation —
+        // single tasks are low-stakes, so no blocking popup.
+        function requestDelete(id) {
+          confirmingDeleteId = id;
+          editingId = null;
+          displayTasks();
+          var confirmBtn = listEl.querySelector(".task-item.is-confirming .confirm-delete-btn");
+          if (confirmBtn) confirmBtn.focus();
+        }
+
+        function cancelDelete(id) {
+          confirmingDeleteId = null;
+          // Focus returns to the task's Delete button after "Keep".
+          if (id) pendingFocus = { id: id, part: "delete" };
+          displayTasks();
+        }
+
+        // --------------------------------------------------------
+        // 8. Phase 6: Persistent storage with localStorage
+        //
+        // saveTasks() is called after every change to the tasks
+        // array — add, edit, complete, delete and clear
+        // completed (Requirement 1) — so what is saved always
+        // matches what is on screen. loadTasks() runs once,
+        // when the page opens (Requirement 2), and hands back
+        // the saved tasks with their ids and completion status
+        // exactly as they were left (Requirement 3).
+        //
+        // Only the tasks are saved. Temporary UI state — the
+        // current filter, a card mid-edit, a card showing its
+        // delete confirmation — lives in variables only and is
+        // never written to localStorage (Requirement 7).
+        // --------------------------------------------------------
+
+        // Is one saved entry really a task we can trust?
+        // It must be an object with a non-empty id and
+        // non-empty text. Anything else is treated as damage
+        // from corrupted data and skipped (Requirement 5).
+        function isValidSavedTask(saved) {
+          if (!saved || typeof saved !== "object") return false;
+          if (typeof saved.id !== "string" && typeof saved.id !== "number") return false;
+          if (String(saved.id).trim() === "") return false;
+          if (typeof saved.text !== "string" || saved.text.trim() === "") return false;
+          return true;
+        }
+
+        // Turn one trusted saved entry into a clean task object,
+        // keeping exactly the fields Taskly uses — the saved id
+        // as a string, the text, the completion status as a
+        // true/false value, and the creation time (or 0 if the
+        // saved time is missing or not a sensible number).
+        function cleanSavedTask(saved) {
+          var created = Number(saved.createdAt);
+          return {
+            id: String(saved.id),
+            text: saved.text,
+            done: saved.done === true,
+            createdAt: isFinite(created) && created > 0 ? created : 0
+          };
+        }
+
+        // Load the saved tasks when the website opens.
+        // Every awkward case lands on a safe answer:
+        //   • nothing saved yet (first visit)  → empty list
+        //   • saved text is not valid JSON     → empty list
+        //   • saved JSON is not an array       → empty list
+        //   • some entries are damaged         → keep the good
+        //     ones, skip the damaged ones, and drop any later
+        //     entry whose id repeats an earlier one (two tasks
+        //     sharing an id would edit/delete together)
+        //   • localStorage itself is blocked   → empty list;
+        //     the app still works for this visit, it just
+        //     cannot remember anything afterwards
+        // The page never crashes on bad saved data — worst
+        // case, the user starts with an empty list.
+        function loadTasks() {
+          var raw;
+          try {
+            raw = window.localStorage.getItem(STORAGE_KEY);
+          } catch (e) {
+            return [];
+          }
+
+          // Requirement 4: empty storage is normal, not an error.
+          if (raw === null || raw === "") return [];
+
+          var parsed;
+          try {
+            parsed = JSON.parse(raw);
+          } catch (e) {
+            // Requirement 5: corrupted data — start empty. The
+            // next saveTasks() call overwrites the bad data
+            // with a clean list, so storage heals itself.
+            return [];
+          }
+          if (!Array.isArray(parsed)) return [];
+
+          var seenIds = {};
+          var loaded = [];
+          parsed.forEach(function (saved) {
+            if (!isValidSavedTask(saved)) return;
+            var task = cleanSavedTask(saved);
+            if (seenIds[task.id]) return;
+            seenIds[task.id] = true;
+            loaded.push(task);
+          });
+          return loaded;
+        }
+
+        // Save the current tasks to localStorage.
+        // We rebuild each task with only its four real fields
+        // before saving, so nothing temporary can ever slip
+        // into storage by accident (Requirement 7). If saving
+        // fails — storage full, or blocked in a private window
+        // — we quietly carry on: the tasks still work for this
+        // visit, they just will not be there next time.
+        function saveTasks() {
+          try {
+            var toSave = tasks.map(function (task) {
+              return {
+                id: task.id,
+                text: task.text,
+                done: task.done === true,
+                createdAt: task.createdAt || 0
+              };
+            });
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+          } catch (e) {
+            /* Storage unavailable — tasks still work for this session. */
+          }
+        }
+
+        // -- Complete / un-complete (Requirements 1 + 2) --
+        function toggleTask(id) {
+          tasks = tasks.map(function (task) {
+            if (task.id === id) {
+              return { id: task.id, text: task.text, done: !task.done, createdAt: task.createdAt };
+            }
+            return task;
+          });
+          // Keep keyboard focus on this task's checkbox after
+          // the redraw (it stays visible in All / Completed).
+          pendingFocus = { id: id, part: "check" };
+          saveTasks();
+          displayTasks();
+        }
+
+        // -- Delete, after the inline confirmation (Requirement 4) --
+        function deleteTask(id) {
+          // Remember where this task sat, so after the redraw
+          // keyboard focus can land on the checkbox of the task
+          // that takes its place (or the one just above it).
+          var deletedIndex = -1;
+          tasks.forEach(function (task, i) { if (task.id === id) deletedIndex = i; });
+          tasks = tasks.filter(function (task) { return task.id !== id; });
+          if (confirmingDeleteId === id) confirmingDeleteId = null;
+          if (editingId === id) editingId = null;
+          if (tasks.length > 0 && deletedIndex >= 0) {
+            var neighbour = tasks[Math.min(deletedIndex, tasks.length - 1)];
+            if (neighbour) pendingFocus = { id: neighbour.id, part: "check" };
+          }
+          saveTasks();
+          displayTasks();
+          // That was the last task — send focus back to the
+          // input, ready for whatever comes next.
+          if (tasks.length === 0) input.focus();
+        }
+
+        // Filter buttons (Phase 5): each button carries its
+        // filter name in data-filter; setFilter() does the rest.
+        filterBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            setFilter(btn.getAttribute("data-filter") || "all");
+          });
+        });
+
+        clearBtn.addEventListener("click", function () {
+          tasks = tasks.filter(function (task) { return !task.done; });
+          editingId = null;
+          confirmingDeleteId = null;
+          saveTasks();
+          displayTasks();
+        });
+
+        // --------------------------------------------------------
+        // Header date + first display
+        // --------------------------------------------------------
+        try {
+          var today = new Date();
+          var formatted = today.toLocaleDateString(undefined, {
+            weekday: "long", day: "numeric", month: "long", year: "numeric"
+          });
+          document.getElementById("today-line").textContent = formatted;
+        } catch (e) { /* keep the fallback text */ }
+
+        // Show the friendly empty state (or any saved tasks) on load.
+        displayTasks();
+      })();
+    </script>
+  </body>
+</html>
